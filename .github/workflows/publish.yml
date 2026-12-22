@@ -1,0 +1,52 @@
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'notes.txt', 'XZON-lite.apk', 'apk-version.txt', '.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write version.json
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, sys
+          def die(m): sys.exit("::error::" + m)
+          if not os.path.isfile("index.html"): die("index.html is missing")
+          data = open("index.html", "rb").read()
+          text = data.decode("utf-8")
+          m = re.search(r"^const BUILD=(\d+)", text, re.M)
+          if not m: die("No BUILD number found in index.html")
+          if len(data) < 20000 or not text.rstrip().endswith("</html>") or 'const VER="' not in text:
+              die("index.html looks incomplete")
+          build, sha = int(m.group(1)), hashlib.sha256(data).hexdigest()
+          old = json.load(open("version.json")) if os.path.isfile("version.json") else {}
+          old_build = old.get("build", 0)
+          if old and (build < old_build or (build == old_build and sha != old["html"]["sha256"])):
+              die("The file changed but BUILD is not higher than %d. Raise BUILD in index.html." % old_build)
+          name = "XZON-lite-p%d.html" % build   # new name per build, so no stale cache
+          open(name, "wb").write(data)
+          notes = []
+          if os.path.isfile("notes.txt"):
+              notes = [l.strip() for l in open("notes.txt", encoding="utf-8") if l.strip()][:5]
+          out = {"version": "p%d" % build, "build": build, "notes": notes,
+                 "html": {"url": name, "sha256": sha, "size": len(data)}}
+          if os.path.isfile("XZON-lite.apk") and os.path.isfile("apk-version.txt"):
+              apk = open("XZON-lite.apk", "rb").read()
+              out["apk"] = {"url": "XZON-lite.apk", "versionCode": int(open("apk-version.txt").read().strip()),
+                            "sha256": hashlib.sha256(apk).hexdigest(), "size": len(apk)}
+          json.dump(out, open("version.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+      - name: Save
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add version.json XZON-lite-p*.html
+          git diff --cached --quiet || git commit -m "Publish update"
+          git push
