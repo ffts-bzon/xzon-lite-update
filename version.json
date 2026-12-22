@@ -1,0 +1,12 @@
+{
+  "version": "p32",
+  "build": 32,
+  "notes": [
+    "Playlist import from links"
+  ],
+  "html": {
+    "url": "XZON-lite-p32.html",
+    "sha256": "1eac99cbb518020a36814fe1733a6db93585db4fd9eb2e72ee70d1a6ac68e907",
+    "size": 202834
+  }
+}
