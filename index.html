@@ -244,7 +244,12 @@ const H=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">
 const fT=s=>{s=Math.max(0,s|0);return(s/60|0)+":"+String(s%60).padStart(2,"0")};
 const artCss=t=>{let h=0;for(const c of t.title)h=(h*31+c.charCodeAt())%360;return`background:linear-gradient(135deg,hsl(${h} 38% 56%),hsl(${(h+40)%360} 40% 42%))`};
 /* ---- HD cover art (from v288): ONE source per image. iTunes art is rewritten to 1000x1000 (big surfaces) or 300/600 (small), derived from the same URL, never swapped after load. The old 100x100 is never shown. 600x600 is used only as the backup if the first fails. ---- */
-const HDU=(u,s)=>/mzstatic/.test(u||"")?String(u).replace(/\d+x\d+bb/,s+"x"+s+"bb"):u||"",artImg=(u,s)=>{if(!u)return"";const a=HDU(u,s),b=HDU(u,600);return`<img class="ai" src="${H(a)}"${b!==a?` data-b="${H(b)}"`:""}${s<1e3?` loading="lazy"`:""} decoding="async" alt="" draggable="false">`};
+const HDU=(u,s)=>{u=String(u||"");if(/mzstatic/.test(u))return u.replace(/\d+x\d+bb/,s+"x"+s+"bb");
+ const n=Math.round(Math.max(226,Math.min(+s||300,1200)));
+ if(/(googleusercontent|ggpht)\.com/.test(u))return u.replace(/=w\d+-h\d+/,"=w"+n+"-h"+n).replace(/=s\d+/,"=s"+n);
+ if(n>320&&/ytimg\.com\/vi(_webp)?\//.test(u))return u.replace(/\/(hqdefault|mqdefault|sddefault|default)\.(jpg|webp).*$/,"/hq720.$2");
+ return u},artImg=(u,s)=>{if(!u)return"";const a=HDU(u,s),b=/mzstatic/.test(u)?HDU(u,600):String(u);return`<img class="ai" src="${H(a)}"${b!==a?` data-b="${H(b)}"`:""}${s<1e3?` loading="lazy"`:""} decoding="async" alt="" draggable="false">`};
+document.addEventListener("load",e=>{const i=e.target;if(i&&i.tagName==="IMG"&&i.dataset.b&&!i._f&&i.naturalWidth<=120&&/hq720/.test(i.src)){i._f=1;i.src=i.dataset.b}},true);
 document.addEventListener("error",e=>{const i=e.target;if(!i||i.tagName!=="IMG"||!i.classList.contains("ai"))return;const b=i.dataset.b;if(b&&!i._f){i._f=1;i.src=b}else if(i.classList.contains("dbg"))i.hidden=true;else i.remove()},true);
 /* Server interface: the Android layer (NewPipeExtractor) replaces these two */
 function wav(f,s){const r=11025,n=r*s,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,"RIFF");b.setUint32(4,36+n*2,1);w(8,"WAVEfmt ");b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,r,1);b.setUint32(28,r*2,1);b.setUint16(32,2,1);b.setUint16(34,16,1);w(36,"data");b.setUint32(40,n*2,1);for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.sin(6.283*f*i/r)*9000*(1-(i%r)/r*.3)|0,1);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
@@ -318,7 +323,7 @@ function fit(el){stop(el);const s=el.firstElementChild;if(!s||!el.clientWidth)re
 const ro=window.ResizeObserver?new ResizeObserver(es=>es.forEach(x=>fit(x.target))):null;
 return{C,set(el,txt){let s=el.firstElementChild;if(!s){s=document.createElement("span");s.className="mq";el.textContent="";el.appendChild(s);ro&&ro.observe(el)}
  if(el._t===txt)return;el._t=txt;s.textContent=txt;fit(el)}}})();
-function paintMeta(){const t=cur();$("#mini").hidden=!t;document.body.classList.toggle("has",!!t);if(!t)return;const l=(t.title[0]||"♪").toUpperCase();{const e=$("#cov"),k=t.id+"|"+(t.art||"");e.style.background=artCss(t).slice(11);if(e._k!==k){e._k=k;e.innerHTML=artImg(t.art,1e3)+`<span class="lt">${H(l)}</span>`}}
+function paintMeta(){const t=cur();$("#mini").hidden=!t;document.body.classList.toggle("has",!!t);if(!t)return;const l=(t.title[0]||"♪").toUpperCase();{const e=$("#cov"),k=t.id+"|"+(t.art||"");e.style.background=artCss(t).slice(11);if(e._k!==k){e._k=k;e.innerHTML=artImg(AM.of(t),1e3)+`<span class="lt">${H(l)}</span>`}}
  {const ar=t.artist||"Unknown artist";MQ.set($("#mT"),t.title);MQ.set($("#fT"),t.title);MQ.set($("#mS"),ar);MQ.set($("#fS"),ar)}$("#fF").className="ib"+(t.fav?" on":"");$("#fF").innerHTML=ic("heart",22);
  document.querySelectorAll(".row.on").forEach(e=>e.classList.remove("on"));const r=document.querySelector('.row[data-id="'+t.id+'"]');r&&r.classList.add("on");
  if("mediaSession"in navigator&&window.MediaMetadata)msMeta(t);syncPlay();paintTime();place();if(lyOn){getLyr(t);lyDraw()}}
@@ -424,7 +429,12 @@ const all_=()=>L.map(id=>T.get(id)),val=(t,k)=>t[k]||UNK[k]||"",cnt=n=>n+" song"
 const FV=(()=>{let M={};try{M=JSON.parse(lsg("xl.liked"))||{}}catch(e){}const k=t=>(String(t.artist||"")+"|"+String(t.title||"")).toLowerCase().replace(/\s+/g," ").trim(),sv=()=>lss("xl.liked",JSON.stringify(M)),onl=t=>t.src==="it"||t.src==="np";
 return{ap(t){if(M[k(t)])t.fav=1},tog(t){const q=k(t);t.fav=t.fav?0:1;if(t.fav){M[q]=onl(t)?{src:t.src,sid:t.sid,yt:t.yt,title:t.title,artist:t.artist,album:t.album,genre:t.genre,art:t.art,dur:t.dur,url:t.src==="it"?t.url:""}:1;if(onl(t)&&!L.includes(t.id))L.push(t.id)}else{const o=typeof M[q]==="object";delete M[q];if(o&&!t.dlk){const i=L.indexOf(t.id);i>-1&&L.splice(i,1)}}sv()},boot(){for(const q in M){const m=M[q];if(m&&typeof m==="object"){try{const t=X8.mk(m);if(!L.includes(t.id))L.push(t.id)}catch(e){}}}}}})();
 const AUTO={fv:["Liked Songs",()=>all_().filter(t=>t.fav)],rp:["Recently played",()=>all_().filter(t=>t.last).sort((a,b)=>b.last-a.last)],mp:["Most played",()=>all_().filter(t=>t.plays).sort((a,b)=>b.plays-a.plays)],ra:["Recently added",()=>all_().sort((a,b)=>b.added-a.added).slice(0,50)]};
-const artEl=(t,c,s)=>`<div class="art ${c||""}" style="${artCss(t)}">${artImg(t.art,s||300)}<span class="lt">${H((t.title[0]||"♪").toUpperCase())}</span></div>`;
+/* cover memory: screens that only know a song or artist name (stats, top artists) reuse a cover already seen */
+const AM=(()=>{let m;try{m=new Map(JSON.parse(localStorage.getItem("xl.art"))||[])}catch(e){m=new Map}let tm=0;
+ const k=s=>String(s||"").trim().toLowerCase(),save=()=>{tm||(tm=setTimeout(()=>{tm=0;try{localStorage.setItem("xl.art",JSON.stringify([...m]))}catch(e){}},2000))},
+ put=(key,u)=>{if(m.has(key))return;m.set(key,u);if(m.size>700)m.delete(m.keys().next().value);save()};
+ return{of(t){const a=k(t.artist),n=k(t.title);if(t.art){if(a&&/^https:/.test(t.art)){put(n+"|"+a,t.art);put("@"+a,t.art)}return t.art}return(a?m.get(n+"|"+a):m.get("@"+n))||""}}})();
+const artEl=(t,c,s)=>`<div class="art ${c||""}" style="${artCss(t)}">${artImg(AM.of(t),s||300)}<span class="lt">${H((t.title[0]||"♪").toUpperCase())}</span></div>`;
 const match=t=>{const q=lib.q.trim().toLowerCase();return!q||q.split(/\s+/).every(w=>(t.title+" "+t.artist+" "+t.album).toLowerCase().includes(w))};
 function libData(){const f=lib.f;let e=f&&f.auto?AUTO[f.auto][1]():all_();if(f&&f.k)e=e.filter(t=>val(t,f.k)===f.v);e=e.filter(match);if(f&&f.auto)return e;const s=sortK;return e.sort((a,b)=>s==="last"?(b.last||0)-(a.last||0):s==="added"?b.added-a.added:s==="plays"?b.plays-a.plays:s==="dur"?b.dur-a.dur:String(val(a,s)).localeCompare(String(val(b,s))))}
 const row=(t,i)=>`<div class="row${picked(t)}" data-act="song" data-i="${i}" data-id="${t.id}">${artEl(t)}<div class="rm"><b>${H(t.title)}</b><small>${H(t.artist||UNK.artist)}</small></div><div class="nb"><i></i><i></i><i></i></div>${rowEnd(t)}</div>`;
@@ -708,7 +718,7 @@ function bars(a,b,byDay,first,now){const tk=dk(new Date()),lab=d=>d.toLocaleDate
 
 /* ---- Stats view ---- */
 const TABS6=[["today","Today"],["week","This week"],["month","This month"],["year","This year"],["all","All time"],["custom","Custom"]],
- rw=(i,lt,nm,t1,t2,v,v2,w,act)=>`<div class="st-r"${act||""}>${i!=null?`<span class="st-rk">${i}</span>`:""}${artEl(lt||{title:nm||t1||"♪",art:""})}<div class="st-m"><b>${H(t1)}</b><small>${H(t2)}</small>${w!=null?`<div class="st-mt"><i style="--w:${w.toFixed(3)};--i:${i||0}"></i></div>`:""}</div><div class="st-v">${v}${v2?`<small>${v2}</small>`:""}</div></div>`,
+ rw=(i,lt,nm,t1,t2,v,v2,w,act)=>`<div class="st-r"${act||""}>${i!=null?`<span class="st-rk">${i}</span>`:""}${artEl(lt&&lt.art?lt:{title:nm||t1||"♪",artist:t2})}<div class="st-m"><b>${H(t1)}</b><small>${H(t2)}</small>${w!=null?`<div class="st-mt"><i style="--w:${w.toFixed(3)};--i:${i||0}"></i></div>`:""}</div><div class="st-v">${v}${v2?`<small>${v2}</small>`:""}</div></div>`,
  sec=(t,s,body)=>`<section class="st-c"><div class="st-h"><b>${t}</b><small>${s}</small></div>${body}</section>`;
 function stats(){const c=calc(),h0=`<div class="chips">${TABS6.map(([k,n])=>`<button class="chip${k===per?" on":""}" data-act="per" data-p="${k}">${n}</button>`).join("")}</div>`+(per==="custom"?`<div class="bar"><label class="st-dt">From <input type="date" id="sd1" value="${cu.a}"></label><label class="st-dt">To <input type="date" id="sd2" value="${cu.b}"></label></div>`:"");
  if(c.tot<=0&&!c.plays)return h0+'<div class="empty"><b>No listening in this period</b><br>Play a few songs and your listening time, top songs, artists and genres will show up here.</div>';
@@ -731,7 +741,7 @@ function stats(){const c=calc(),h0=`<div class="chips">${TABS6.map(([k,n])=>`<bu
  return h0+hero+kp+chart+songsH+grpH("Top artists","by listening time","artist",c.artists)+grpH("Top albums","by listening time","album",c.albums)+gen+two}
 
 /* ---- Part 20: Updater. iOS-style: check > Update (download, verify) > Restart to update. version.json is fetched here; staging/swapping the file is the Android bridge (window.XZAndroid, see XZON-update-bridge.md). In a browser the bridge is absent, so download + verify run for real but Restart only explains itself. ---- */
-const BUILD=32,UPD_URL="https://raw.githubusercontent.com/ffts-bzon/xzon-lite-update/main/version.json";/* <- put the https URL of your hosted version.json here (or let the Android layer return it from updUrl()) */
+const BUILD=33,UPD_URL="https://raw.githubusercontent.com/ffts-bzon/xzon-lite-update/main/version.json";/* <- put the https URL of your hosted version.json here (or let the Android layer return it from updUrl()) */
 const UPD=(()=>{const br=()=>window.XZAndroid||null,nat=()=>{try{return br()&&br().apkVersion?+br().apkVersion()||0:0}catch(e){return 0}},
  src=()=>{let u="";try{u=br()&&br().updUrl?String(br().updUrl()||""):""}catch(e){}return u||UPD_URL},
  ab=(u,b)=>{try{return new URL(u,b).href}catch(e){return u}};
