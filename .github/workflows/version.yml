@@ -1,0 +1,37 @@
+name: Make version.json
+on:
+  push:
+    paths: ['XZON-lite-p*.html', 'notes.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write version.json
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, json, os, re
+          files = [f for f in glob.glob('XZON-lite-p*.html') if re.fullmatch(r'XZON-lite-p\d+\.html', f)]
+          name = max(files, key=lambda f: int(re.findall(r'\d+', f)[0]))
+          num = int(re.findall(r'\d+', name)[0])
+          data = open(name, 'rb').read()
+          m = re.search(rb'const BUILD=(\d+)', data)
+          if not m or int(m.group(1)) != num:
+              raise SystemExit(f'{name}: set const BUILD={num} inside the HTML, then upload again')
+          notes = []
+          if os.path.exists('notes.txt'):
+              notes = [l.strip() for l in open('notes.txt', encoding='utf-8') if l.strip()]
+          out = {'version': f'p{num}', 'build': num,
+                 'notes': notes or ['Bug fixes and improvements.'],
+                 'html': {'url': name, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data)}}
+          json.dump(out, open('version.json', 'w'), indent=2)
+          PY
+      - name: Commit
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add version.json
+          git diff --cached --quiet || (git commit -m "Update version.json" && git push)
