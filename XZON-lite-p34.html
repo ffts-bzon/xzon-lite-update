@@ -741,7 +741,7 @@ function stats(){const c=calc(),h0=`<div class="chips">${TABS6.map(([k,n])=>`<bu
  return h0+hero+kp+chart+songsH+grpH("Top artists","by listening time","artist",c.artists)+grpH("Top albums","by listening time","album",c.albums)+gen+two}
 
 /* ---- Part 20: Updater. iOS-style: check > Update (download, verify) > Restart to update. version.json is fetched here; staging/swapping the file is the Android bridge (window.XZAndroid, see XZON-update-bridge.md). In a browser the bridge is absent, so download + verify run for real but Restart only explains itself. ---- */
-const BUILD=33,UPD_URL="https://raw.githubusercontent.com/ffts-bzon/xzon-lite-update/main/version.json";/* <- put the https URL of your hosted version.json here (or let the Android layer return it from updUrl()) */
+const BUILD=34,UPD_URL="https://raw.githubusercontent.com/ffts-bzon/xzon-lite-update/main/version.json";/* <- put the https URL of your hosted version.json here (or let the Android layer return it from updUrl()) */
 const UPD=(()=>{const br=()=>window.XZAndroid||null,nat=()=>{try{return br()&&br().apkVersion?+br().apkVersion()||0:0}catch(e){return 0}},
  src=()=>{let u="";try{u=br()&&br().updUrl?String(br().updUrl()||""):""}catch(e){}return u||UPD_URL},
  ab=(u,b)=>{try{return new URL(u,b).href}catch(e){return u}};
@@ -937,7 +937,6 @@ const GEN=[["Pop","pop music"],["Hip-hop","hip hop"],["R&B","r&b"],["Rock","rock
 function online(){return C.s.map((s,si)=>sec(s.title,`<div class="hmts hms">${s.items.map((t,i)=>`<div class="hmt" role="button" data-act="hon" data-s="${si}" data-i="${i}">${artEl(t,"",600)}<b>${H(t.title)}</b><small>${H(t.artist||"")}</small></div>`).join("")}</div>`)).join("")}
 function open(){const lib=all_(),tp=taste();QK=quick(lib,tp);MX=mixes(lib,tp);let h="";
  if(QK.length)h+=`<div class="hmq">${QK.map((q,i)=>`<div class="hmqc" role="button" data-act="hqk" data-i="${i}">${artEl(q.t)}<b>${H(q.n)}</b></div>`).join("")}</div>`;
- else h+='<p class="hmn">Add music or play something, and your mixes and top artists will show up here.</p>';
  if(MX.length)h+=sec("Made for you",`<div class="hms">${MX.map((m,i)=>`<div class="hmt" role="button" data-act="hmx" data-i="${i}"><div class="hmm" style="--h:${hue(m.n)}">${H(m.n)}</div><b>${H(m.n)}</b><small>${H(m.sub)}</small></div>`).join("")}</div>`);
  const ta=tp.a.slice(0,10);
  if(ta.length)h+=sec("Your top artists",`<div class="hms">${ta.map(a=>{const t=first(lib.filter(x=>nk(x.artist)===nk(a)),"art")||{title:a};return`<div class="hma" role="button" data-act="hart" data-n="${H(a)}">${artEl(t.art?t:{title:a})}<b>${H(a)}</b></div>`}).join("")}</div>`);
@@ -1244,4 +1243,73 @@ try{SS.restore()}catch(e){console.warn("resume",e)}
 /* updater: confirm a good start to the Android layer after 4 s without errors (it then deletes the old file; no confirm = it falls back), and check silently once per 12 h */
 {let bad=0;addEventListener("error",()=>{bad=1});setTimeout(()=>{if(!bad)try{window.XZAndroid&&XZAndroid.updBootOk&&XZAndroid.updBootOk(String(XZUPD.build))}catch(e){}},4000);setTimeout(()=>XZUPD.check(0),2500)}
 
-</script></body></html>
+</script><script>
+/* XZON patch: full songs instead of 30 s previews, more artist songs. Android app only. */
+(()=>{
+const app=()=>Server.has("npSearch");
+const load0=load;
+const full=async t=>{
+ if(!app()||!t||t.src!=="it"||t._full||t.dlk)return;
+ let m=[];
+ try{m=(await Server.search(t.artist+" "+t.title)).filter(x=>x&&x.title&&fits(t,x))}catch(e){}
+ const want=t.len||0,score=x=>(inz(x.title)===inz(t.title)?0:1000)+(want&&x.dur?Math.abs(x.dur-want):500);
+ const x=m.sort((a,b)=>score(a)-score(b))[0];
+ const id=x&&(x.yt||(/^yt/.test(String(x.sid||""))?String(x.sid).slice(2):""));
+ t.url=null;
+ if(id){t.yt=id;t._full=1;t.dur=x.dur||want||0}
+};
+let chain=0,tries=0,busy=0;
+load=async function(go){
+ const t=cur();chain++;tries=0;busy=0;
+ if(t&&app()&&t.src==="it"&&!t._full&&!t.dlk){A.pause();paintMeta();await full(t);if(cur()!==t)return}
+ if(t&&!t._d&&t.dur)t._d=t.dur;
+ return load0(go);
+};
+/* next 5: one at a time, only while the current song is healthy */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+A.addEventListener("playing",async()=>{
+ const me=++chain,ids=Q.slice(qi+1,qi+6);
+ await sleep(1500);
+ for(const id of ids){
+  while(me===chain&&(busy||(!A.paused&&A.readyState<3)))await sleep(1000);
+  if(me!==chain||navigator.onLine===false)return;
+  const t=T.get(id);if(!t||t._pr)continue;
+  if(t.url&&!(app()&&t.src==="it"&&!t._full)&&!(t.urlAt&&Date.now()-t.urlAt>108e5))continue;
+  t._pr=1;
+  try{await full(t);const u=await Server.resolve(t);if(u){t.url=u;t.urlAt=Date.now()}}catch(e){}
+  t._pr=0;
+ }
+});
+/* cut-off stream: fetch a fresh link and resume at the same second instead of skipping */
+const stream=t=>t&&!t.k&&!t.dlk&&/^https?:/.test(A.src);
+async function recover(){
+ const t=cur();if(busy||!t)return;
+ if(++tries>3){toast("Stream keeps failing");if(rep===1)return A.pause();return step(1,true)}
+ busy=1;const pos=A.currentTime||0,me=chain;
+ try{
+  const u=await Server.resolve(t);
+  if(cur()!==t)return;
+  if(!u)throw 0;
+  t.url=u;t.urlAt=Date.now();A.src=u;
+  A.addEventListener("loadedmetadata",()=>{if(cur()===t)A.currentTime=pos},{once:true});
+  await A.play();busy=0;
+ }catch(e){if(cur()===t){busy=0;setTimeout(()=>{if(cur()===t)recover()},2000)}}
+}
+A.addEventListener("error",e=>{if(stream(cur())){e.stopImmediatePropagation();recover()}},true);
+A.addEventListener("ended",e=>{const t=cur();if(stream(t)&&t._d-A.currentTime>10&&tries<3){e.stopImmediatePropagation();recover()}},true);
+let at=-1,stuck=0;
+setInterval(()=>{
+ if(A.paused||!stream(cur())||navigator.onLine===false){stuck=0;return}
+ stuck=A.currentTime===at?stuck+1:0;at=A.currentTime;
+ if(stuck>=12){stuck=0;recover()}
+},1000);
+const run0=X8.run;
+X8.run=async function(q){
+ if(!app()||!DK||nzA(q)!==nzA(DK))return run0(q);
+ const r=await Promise.all([q,q+" songs",q+" album"].map(s=>run0(s).catch(()=>({songs:[],artists:[]}))));
+ const songs=r.flatMap(y=>y.songs).filter(x=>x.src!=="it").map(x=>Object.assign({},x,{artist:String(x.artist||"").replace(/ - Topic$/i,"")}));
+ return{songs,artists:r[0].artists};
+};
+})();
+</script>
+</body></html>
