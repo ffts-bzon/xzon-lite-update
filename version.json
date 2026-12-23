@@ -1,13 +1,13 @@
 {
-  "version": "p34",
-  "build": 34,
+  "version": "p35",
+  "build": 35,
   "notes": [
     "this update provides some bug fixes.",
     "\ud83c\udfab"
   ],
   "html": {
-    "url": "XZON-lite-p34.html",
-    "sha256": "1989bc79049cec99b186d561264a016bb1f0ec840caf2bf8cc0cc044f5672b4d",
-    "size": 206982
+    "url": "XZON-lite-p35.html",
+    "sha256": "1c4647dbe0d243695388f4e345b97850d7a8b9b1d986185977e5d4f756ac4dcf",
+    "size": 207124
   }
 }
