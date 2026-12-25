@@ -1,13 +1,13 @@
 {
-  "version": "p37",
-  "build": 37,
+  "version": "p38",
+  "build": 38,
   "notes": [
     "shit ui test",
     "\ud83c\udf0c"
   ],
   "html": {
-    "url": "XZON-lite-p37.html",
-    "sha256": "4436cc5209140957100278aa5c611b6b2eb11c7fb4e8f4c967d3a54bf76339f0",
-    "size": 238861
+    "url": "XZON-lite-p38.html",
+    "sha256": "d70f4f2b14b0ae88d19986aff684730dfb073f11dddfdd93292f7b6fe84bfbf4",
+    "size": 212542
   }
 }
