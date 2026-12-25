@@ -1,12 +1,12 @@
 {
-  "version": "p39",
-  "build": 39,
+  "version": "p40",
+  "build": 40,
   "notes": [
     "\u2018\u2014\u2018"
   ],
   "html": {
-    "url": "XZON-lite-p39.html",
-    "sha256": "64daa3cdc3562d5f76aabf8f25cb28e1b877fc72f5cbeb28ff436bc28e126f68",
-    "size": 230172
+    "url": "XZON-lite-p40.html",
+    "sha256": "8e2906d6beffbf30826d8adee9854d1b0120cf02431e43231104ee914bd3f691",
+    "size": 237013
   }
 }
