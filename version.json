@@ -1,12 +1,12 @@
 {
-  "version": "p41",
-  "build": 41,
+  "version": "p42",
+  "build": 42,
   "notes": [
     "content improvement including search results and recommendations."
   ],
   "html": {
-    "url": "XZON-lite-p41.html",
-    "sha256": "77d01180825a5a09ca08c309e313f0c423f45950dd21153e1948317a21e248e5",
-    "size": 253761
+    "url": "XZON-lite-p42.html",
+    "sha256": "3da777f163c87f547da6feef83dc88aa096e7edc3b7065027f73124cccc6bbae",
+    "size": 264756
   }
 }
